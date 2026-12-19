@@ -1,0 +1,1587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeshRip Studio — WebGL & Three.js Scene Extractor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+:root{
+  --bg:#0a0d10; --bg2:#0d1218; --panel:#10161d; --panel2:#0b0f14;
+  --line:#1d2630; --line2:#2b3846;
+  --txt:#e9eef4; --dim:#8fa0b0; --faint:#5c6c7b;
+  --acc:#9dff20; --acc-d:#6fcc00; --acc2:#38e1ff;
+  --warn:#ffb020; --bad:#ff5c5c;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,monospace;
+  --disp:'Space Grotesk',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M48 .5H.5V48' fill='none' stroke='%23141a21' stroke-width='1'/%3E%3C/svg%3E");
+  color:var(--txt); font-family:var(--disp); font-size:15px; line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+::selection{background:var(--acc);color:#000}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+
+/* ---------- header ---------- */
+header{position:sticky;top:0;z-index:50;background:rgba(10,13,16,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.hd{display:flex;align-items:center;gap:28px;height:62px}
+.logo{display:flex;align-items:center;gap:11px;font-family:var(--mono);font-weight:700;letter-spacing:.06em;font-size:14px;color:var(--txt)}
+.logo svg{display:block}
+.logo b{color:var(--acc)}
+nav{display:flex;gap:22px;margin-left:auto}
+nav a{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+nav a:hover{color:var(--acc);text-decoration:none}
+.badge{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);border:1px solid var(--acc-d);padding:5px 10px;border-radius:2px;white-space:nowrap}
+@media(max-width:840px){nav{display:none}}
+
+/* ---------- hero ---------- */
+.hero{padding:88px 0 72px;border-bottom:1px solid var(--line)}
+.hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center}
+.kicker{font-family:var(--mono);font-size:11.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--acc);margin-bottom:20px}
+h1{font-size:clamp(40px,6.2vw,74px);line-height:.98;font-weight:700;text-transform:uppercase;letter-spacing:-.01em}
+h1 .hl{color:var(--acc)}
+.sub{color:var(--dim);font-size:16.5px;max-width:52ch;margin:24px 0 30px}
+.cta{display:flex;gap:14px;flex-wrap:wrap}
+.btn{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;display:inline-flex;align-items:center;gap:9px;
+  padding:13px 20px;border:1px solid var(--line2);background:transparent;color:var(--txt);cursor:pointer;border-radius:2px;
+  transition:border-color .15s,color .15s,background .15s;user-select:none}
+.btn:hover{border-color:var(--acc);color:var(--acc);text-decoration:none}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#04140b;font-weight:700}
+.btn.primary:hover{background:#b7ff55;color:#04140b}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.sm{padding:8px 13px;font-size:11px}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:30px}
+.pill{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--dim);border:1px solid var(--line);padding:5px 11px;border-radius:2px;background:var(--panel2)}
+
+/* terminal */
+.term{background:var(--panel2);border:1px solid var(--line);border-radius:3px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.term-bar{display:flex;align-items:center;justify-content:space-between;padding:9px 14px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--faint)}
+.term-bar .dots{display:flex;gap:6px}
+.term-bar .dots i{width:9px;height:9px;border-radius:50%;background:var(--line2);display:block}
+.term-body{font-family:var(--mono);font-size:12.5px;line-height:1.85;padding:18px 18px 22px;min-height:250px;color:var(--dim);white-space:pre-wrap;word-break:break-word}
+.term-body .ok{color:var(--acc)}
+.term-body .cmd{color:var(--txt)}
+.term-body .dim{color:var(--faint)}
+.cursor{display:inline-block;width:8px;height:15px;background:var(--acc);vertical-align:-2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* ---------- sections ---------- */
+section{padding:78px 0;border-bottom:1px solid var(--line)}
+.sec-head{display:flex;align-items:baseline;gap:16px;margin-bottom:12px}
+.sec-head .num{font-family:var(--mono);color:var(--acc);font-size:13px;letter-spacing:.1em}
+.sec-head h2{font-size:26px;text-transform:uppercase;letter-spacing:.02em;font-weight:600}
+.sec-head .rule{flex:1;height:1px;background:var(--line);align-self:center}
+.sec-sub{color:var(--dim);max-width:72ch;margin-bottom:34px}
+.sec-sub b{color:var(--txt);font-weight:500}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:3px;position:relative}
+.panel.brk::before,.panel.brk::after{content:'';position:absolute;width:15px;height:15px;pointer-events:none}
+.panel.brk::before{top:-1px;left:-1px;border-top:2px solid var(--acc);border-left:2px solid var(--acc)}
+.panel.brk::after{bottom:-1px;right:-1px;border-bottom:2px solid var(--acc);border-right:2px solid var(--acc)}
+
+/* ---------- demo ---------- */
+.demo-grid{display:grid;grid-template-columns:1fr 300px;gap:22px}
+@media(max-width:900px){.demo-grid{grid-template-columns:1fr}}
+.frame-wrap{position:relative;background:#060809;border:1px solid var(--line);border-radius:3px;overflow:hidden;min-height:430px}
+.frame-wrap iframe{width:100%;height:460px;border:0;display:block;background:#0d1117}
+.frame-tag{position:absolute;top:10px;left:10px;font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);background:rgba(10,13,16,.85);border:1px solid var(--acc-d);padding:4px 9px;z-index:2}
+.demo-side{display:flex;flex-direction:column;gap:14px}
+.demo-side .panel{padding:16px}
+.side-label{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin-bottom:10px}
+.stat-line{font-family:var(--mono);font-size:12px;color:var(--dim);line-height:1.9;word-break:break-word}
+.stat-line b{color:var(--acc);font-weight:500}
+.demo-btns{display:flex;flex-direction:column;gap:10px}
+.hint{font-size:12.5px;color:var(--faint);line-height:1.7}
+
+/* ---------- snippet ---------- */
+.snip-grid{display:grid;grid-template-columns:340px 1fr;gap:22px}
+@media(max-width:960px){.snip-grid{grid-template-columns:1fr}}
+.opts{display:flex;flex-direction:column;gap:16px;padding:20px}
+.opt{display:flex;flex-direction:column;gap:7px}
+.opt label{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+select,input[type=text],input[type=number],input[type=url]{
+  background:var(--panel2);border:1px solid var(--line2);color:var(--txt);font-family:var(--mono);font-size:13px;
+  padding:10px 12px;border-radius:2px;outline:none;width:100%}
+select:focus,input:focus{border-color:var(--acc)}
+.chk{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.chk input{accent-color:var(--acc);width:15px;height:15px;cursor:pointer}
+.chk span{font-family:var(--mono);font-size:12.5px;color:var(--dim)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+@media(max-width:760px){.steps{grid-template-columns:repeat(2,1fr)}}
+.step{border:1px solid var(--line);background:var(--panel2);padding:12px 14px;border-radius:2px}
+.step .n{font-family:var(--mono);color:var(--acc);font-size:11px;letter-spacing:.1em}
+.step .t{font-size:13px;color:var(--dim);margin-top:3px}
+.code-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--faint);flex-wrap:wrap}
+.code-head .btns{display:flex;gap:8px}
+pre.code{margin:0;padding:18px;font-family:var(--mono);font-size:12px;line-height:1.6;color:#b8c6d4;background:var(--panel2);
+  max-height:460px;overflow:auto;tab-size:2;white-space:pre}
+pre.code::-webkit-scrollbar,pre.term-scroll::-webkit-scrollbar{width:10px;height:10px}
+pre.code::-webkit-scrollbar-thumb,pre.term-scroll::-webkit-scrollbar-thumb{background:var(--line2);border-radius:5px}
+.cfg-line{color:var(--acc2)}
+
+/* ---------- inject ---------- */
+.inj-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+@media(max-width:960px){.inj-grid{grid-template-columns:1fr}}
+.inj-form{display:flex;flex-direction:column;gap:12px;padding:20px}
+.inj-row{display:flex;gap:10px}
+.inj-row input{flex:1}
+.status{font-family:var(--mono);font-size:12px;color:var(--dim);min-height:20px;word-break:break-word}
+.status.ok{color:var(--acc)}
+.status.err{color:var(--bad)}
+.caveats{padding:20px}
+.caveats ul{list-style:none;display:flex;flex-direction:column;gap:9px}
+.caveats li{font-size:13px;color:var(--dim);padding-left:20px;position:relative}
+.caveats li::before{content:'>';position:absolute;left:0;font-family:var(--mono);color:var(--warn)}
+.inj-frame-wrap{margin-top:22px;border:1px solid var(--line);border-radius:3px;overflow:hidden;display:none}
+.inj-frame-wrap iframe{width:100%;height:560px;border:0;background:#fff}
+
+/* ---------- viewer ---------- */
+.viewer-grid{display:grid;grid-template-columns:1fr 280px;gap:22px}
+@media(max-width:900px){.viewer-grid{grid-template-columns:1fr}}
+.vp-wrap{position:relative;min-height:480px;background:#060809;border:1px solid var(--line);border-radius:3px;overflow:hidden}
+.vp-wrap canvas{display:block}
+.drop-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;
+  font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:var(--acc);text-transform:uppercase;
+  background:rgba(9,13,10,.75);border:2px dashed var(--acc-d);opacity:0;transition:opacity .15s}
+.vp-wrap.drag .drop-overlay{opacity:1}
+.vp-empty{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;color:var(--faint);pointer-events:none}
+.vp-empty .big{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.vp-tools{position:absolute;top:12px;right:12px;display:flex;gap:8px;z-index:3}
+.vp-stats{position:absolute;bottom:12px;left:12px;display:flex;gap:8px;flex-wrap:wrap;z-index:3}
+.vp-side{display:flex;flex-direction:column;gap:14px}
+.vp-side .panel{padding:16px}
+.dropzone{border:1px dashed var(--line2);border-radius:3px;padding:26px 16px;text-align:center;color:var(--faint);
+  font-family:var(--mono);font-size:12px;line-height:1.9;cursor:pointer;transition:border-color .15s,background .15s}
+.dropzone:hover{border-color:var(--acc);color:var(--dim);background:var(--panel2)}
+.dropzone b{color:var(--acc);font-weight:500}
+
+/* ---------- docs ---------- */
+.doc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:30px}
+@media(max-width:900px){.doc-grid{grid-template-columns:1fr}}
+.doc-card{padding:20px}
+.doc-card h3{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);margin-bottom:12px}
+.doc-card p{font-size:13.5px;color:var(--dim)}
+.doc-card p b{color:var(--txt);font-weight:500}
+.pipe{background:var(--panel2);border:1px solid var(--line);border-radius:3px;padding:20px;margin-bottom:34px;overflow:auto}
+.pipe pre{font-family:var(--mono);font-size:12px;line-height:1.7;color:var(--dim)}
+.pipe pre b{color:var(--acc);font-weight:500}
+.faq{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.faq{grid-template-columns:1fr}}
+.qa{padding:18px 20px}
+.qa h4{font-size:14.5px;font-weight:600;margin-bottom:8px}
+.qa h4::before{content:'Q. ';color:var(--acc);font-family:var(--mono);font-weight:500}
+.qa p{font-size:13.5px;color:var(--dim)}
+.legal{margin-top:34px;padding:18px 20px;border-left:3px solid var(--warn);background:var(--panel2);border-radius:2px}
+.legal p{font-size:13px;color:var(--dim)}
+.legal b{color:var(--warn);font-weight:500;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;display:block;margin-bottom:6px}
+kbd{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line2);border-bottom-width:2px;padding:2px 7px;border-radius:3px;color:var(--txt)}
+
+/* ---------- footer / toast / reveal ---------- */
+footer{padding:40px 0 56px;color:var(--faint);font-family:var(--mono);font-size:11.5px;letter-spacing:.04em}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,80px);background:#0c1216;border:1px solid var(--acc-d);
+  color:var(--acc);font-family:var(--mono);font-size:12px;padding:11px 18px;border-radius:2px;z-index:99;transition:transform .25s;pointer-events:none}
+#toast.show{transform:translate(-50%,0)}
+.rv{opacity:0;transform:translateY(18px);transition:opacity .5s,transform .5s}
+.rv.in{opacity:1;transform:none}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap hd">
+    <a class="logo" href="#top" style="text-decoration:none">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9dff20" stroke-width="1.6" stroke-linejoin="round">
+        <path d="M12 2 L21 7 L21 17 L12 22 L3 17 L3 7 Z M12 2 L12 12 M12 12 L21 7 M12 12 L3 7"/>
+      </svg>
+      MESH<b>RIP</b>&nbsp;STUDIO
+    </a>
+    <nav>
+      <a href="#demo">Demo</a>
+      <a href="#snippet">Snippet</a>
+      <a href="#inject">Auto-inject</a>
+      <a href="#viewer">Viewer</a>
+      <a href="#docs">Docs</a>
+    </nav>
+    <span class="badge">100% client-side</span>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ================= HERO ================= -->
+  <div class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="kicker">// WebGL scene extractor · runs in your browser</div>
+        <h1>Pull the 3D<br>out of <span class="hl">any web page.</span></h1>
+        <p class="sub">MeshRip hooks a page's renderer, walks the scene graph — or taps raw WebGL draw calls when
+          there's no framework — and hands you <b>OBJ + MTL + textures</b>, bundled as a ZIP.
+          One console snippet. No installs, no uploads, no accounts.</p>
+        <div class="cta">
+          <a class="btn primary" href="#demo">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            Run the live demo</a>
+          <a class="btn" href="#snippet">Get the snippet</a>
+        </div>
+        <div class="pills">
+          <span class="pill">OBJ + MTL export</span>
+          <span class="pill">texture grab → zip</span>
+          <span class="pill">module &amp; legacy builds</span>
+          <span class="pill">raw-GL fallback</span>
+          <span class="pill">instancing aware</span>
+        </div>
+      </div>
+      <div class="term">
+        <div class="term-bar"><span>console — target-page</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="term-body" id="term"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 01 DEMO ================= -->
+  <section id="demo">
+    <div class="wrap">
+      <div class="sec-head rv"><span class="num">01 /</span><h2>Live demo</h2><span class="rule"></span></div>
+      <p class="sec-sub rv">The scene on the left is a real Three.js app running inside this page — with the
+        <b>actual capture snippet injected into it</b>. Hit capture and watch the extracted model land in the viewer.
+        This is exactly what happens when you paste the snippet into any site's console.</p>
+      <div class="demo-grid rv">
+        <div class="frame-wrap">
+          <span class="frame-tag">● three.js r160 · snippet injected</span>
+          <iframe id="demoFrame" sandbox="allow-scripts allow-downloads" title="MeshRip demo scene"></iframe>
+        </div>
+        <div class="demo-side">
+          <div class="panel">
+            <div class="side-label">capture</div>
+            <div class="demo-btns">
+              <button class="btn primary" id="btnCapture">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="5"/></svg>
+                Capture scene</button>
+              <button class="btn sm" id="btnReload">Reload demo scene</button>
+            </div>
+            <p class="hint" style="margin-top:12px">…or click inside the frame and press <kbd>Insert</kbd>.</p>
+          </div>
+          <div class="panel">
+            <div class="side-label">result</div>
+            <div class="stat-line" id="demoStatus">waiting for capture…</div>
+          </div>
+          <div class="panel">
+            <div class="side-label">export</div>
+            <div class="demo-btns">
+              <button class="btn sm" id="btnDemoView" disabled>Load into viewer ↓</button>
+              <button class="btn sm" id="btnDemoZip" disabled>Download .zip</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 02 SNIPPET ================= -->
+  <section id="snippet">
+    <div class="wrap">
+      <div class="sec-head rv"><span class="num">02 /</span><h2>Capture snippet</h2><span class="rule"></span></div>
+      <p class="sec-sub rv">Configure it, copy it, paste it into the DevTools console of any page running WebGL.
+        The snippet is fully self-contained — it hooks the renderer, captures on your hotkey, and writes files
+        straight from the target page. Nothing is sent anywhere.</p>
+
+      <div class="steps rv">
+        <div class="step"><div class="n">STEP 1</div><div class="t">Open the target page (fully loaded)</div></div>
+        <div class="step"><div class="n">STEP 2</div><div class="t">Press <kbd>F12</kbd> → Console tab</div></div>
+        <div class="step"><div class="n">STEP 3</div><div class="t">Paste snippet, hit Enter</div></div>
+        <div class="step"><div class="n">STEP 4</div><div class="t">Frame the shot → press hotkey</div></div>
+      </div>
+
+      <div class="snip-grid rv">
+        <div class="panel brk">
+          <div class="opts">
+            <div class="opt">
+              <label for="optMode">capture mode</label>
+              <select id="optMode">
+                <option value="auto" selected>Auto (scene graph → raw fallback)</option>
+                <option value="scene">Scene graph only (Three.js apps)</option>
+                <option value="raw">Raw WebGL only (any engine)</option>
+              </select>
+            </div>
+            <div class="opt">
+              <label for="optHotkey">capture hotkey</label>
+              <select id="optHotkey">
+                <option value="Insert" selected>Insert</option>
+                <option value="F8">F8</option>
+                <option value="B">B</option>
+                <option value="P">P</option>
+                <option value="Ctrl+Shift+E">Ctrl+Shift+E</option>
+              </select>
+            </div>
+            <div class="opt">
+              <label for="optFrames">raw frames to collect</label>
+              <input type="number" id="optFrames" min="1" max="30" value="1">
+            </div>
+            <label class="chk"><input type="checkbox" id="optZip" checked><span>bundle OBJ + MTL + textures into one .zip</span></label>
+            <label class="chk"><input type="checkbox" id="optHud" checked><span>show on-page status HUD</span></label>
+            <button class="btn primary" id="btnGen" style="margin-top:6px">Regenerate snippet</button>
+            <p class="hint">Live-editable afterwards: <b>__meshRip.cfg.frames = 3</b> · <b>__meshRip.off()</b> to unhook.</p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="code-head">
+            <span id="codeMeta">mesherip-snippet.js</span>
+            <span class="btns">
+              <button class="btn sm" id="btnCopy">Copy</button>
+              <button class="btn sm" id="btnDlSnip">Download .js</button>
+            </span>
+          </div>
+          <pre class="code" id="codeOut"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 03 AUTO-INJECT ================= -->
+  <section id="inject">
+    <div class="wrap">
+      <div class="sec-head rv"><span class="num">03 /</span><h2>Auto-inject <span style="color:var(--warn);font-size:14px;font-family:var(--mono)">beta</span></h2><span class="rule"></span></div>
+      <p class="sec-sub rv">Skip the console: MeshRip fetches a page through a public CORS proxy, injects the snippet,
+        and runs it in a sandboxed frame below. It's convenient but <b>inherently fragile</b> — the console-snippet
+        route is always more reliable.</p>
+      <div class="inj-grid rv">
+        <div class="panel brk">
+          <div class="inj-form">
+            <div class="opt">
+              <label for="injUrl">target url</label>
+              <div class="inj-row">
+                <input type="url" id="injUrl" placeholder="https://threejs.org/examples/webgl_geometry_cube.html" spellcheck="false">
+                <button class="btn primary" id="btnInject">Load</button>
+              </div>
+            </div>
+            <div class="status" id="injStatus">idle — enter a URL</div>
+            <div class="status dim" id="injHint" style="color:var(--faint)">after load: click inside the frame once, then press the hotkey. Files download from within the page.</div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="caveats">
+            <ul>
+              <li>Runs in an opaque-origin sandbox: no cookies or logins, so auth-gated apps won't render.</li>
+              <li>Assets loaded via fetch/XHR need CORS headers on the target server — models often fail, plain images/scripts usually work.</li>
+              <li>Public proxies rate-limit and some sites block them outright.</li>
+              <li>Site CSP meta tags are stripped so the snippet can run.</li>
+              <li>For anything serious: use <a href="#snippet">console mode</a> on the real page.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="inj-frame-wrap" id="injWrap">
+        <iframe id="injFrame" sandbox="allow-scripts allow-downloads allow-forms" title="Auto-injected target page"></iframe>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 04 VIEWER ================= -->
+  <section id="viewer">
+    <div class="wrap">
+      <div class="sec-head rv"><span class="num">04 /</span><h2>Viewer</h2><span class="rule"></span></div>
+      <p class="sec-sub rv">Inspect what you captured. Drop a <b>.obj</b> (plus its <b>.mtl</b> and texture files together),
+        or a <b>.glb / .gltf</b>. Everything parses locally in Three.js.</p>
+      <div class="viewer-grid rv">
+        <div class="vp-wrap" id="vpWrap">
+          <div class="vp-empty" id="vpEmpty">
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#2b3846" stroke-width="1.4"><path d="M12 2 L21 7 L21 17 L12 22 L3 17 L3 7 Z M12 2 L12 12 M12 12 L21 7 M12 12 L3 7"/></svg>
+            <div class="big">drop .obj / .mtl / .glb here</div>
+          </div>
+          <div class="drop-overlay">release to load</div>
+          <div class="vp-tools">
+            <button class="btn sm" id="chkWire">Wireframe</button>
+            <button class="btn sm" id="btnFit">Fit view</button>
+            <button class="btn sm" id="btnClear">Clear</button>
+          </div>
+          <div class="vp-stats" id="vpStats"></div>
+        </div>
+        <div class="vp-side">
+          <div class="panel">
+            <div class="side-label">load files</div>
+            <div class="dropzone" id="dropzone">
+              <b>click to browse</b><br>or drag &amp; drop<br>
+              <span style="color:var(--faint)">.obj + .mtl + textures (multi-select)<br>.glb · .gltf</span>
+            </div>
+            <input type="file" id="fileInput" multiple accept=".obj,.mtl,.glb,.gltf,.png,.jpg,.jpeg,.webp" style="display:none">
+          </div>
+          <div class="panel">
+            <div class="side-label">model stats</div>
+            <div class="stat-line" id="modelStats">no model loaded</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 05 DOCS ================= -->
+  <section id="docs">
+    <div class="wrap">
+      <div class="sec-head rv"><span class="num">05 /</span><h2>How it works</h2><span class="rule"></span></div>
+      <p class="sec-sub rv">Two capture tiers, one export path. The snippet decides per page which tier applies.</p>
+
+      <div class="doc-grid rv">
+        <div class="panel doc-card">
+          <h3>Tier 1 — scene-graph hook</h3>
+          <p>Monkey-patches <b>WebGLRenderer.prototype.render</b> to remember the live scene. On capture it traverses
+          every mesh, bakes <b>matrixWorld</b> (and instance matrices) into vertices, splits geometry by material
+          groups, and writes OBJ + MTL — normals, UVs and diffuse/normal textures included.</p>
+        </div>
+        <div class="panel doc-card">
+          <h3>Tier 2 — raw WebGL tap</h3>
+          <p>When Three.js isn't reachable (ES-module builds, custom engines), the snippet taps the GL layer itself:
+          records every <b>bufferData</b>, then reconstructs geometry from active vertex attributes at each
+          <b>drawElements / drawArrays</b> call. Works on anything with a WebGL context.</p>
+        </div>
+        <div class="panel doc-card">
+          <h3>Export pipeline</h3>
+          <p>Vertices, faces and materials are streamed into OBJ/MTL text; textures are pulled off materials via
+          canvas readback; everything is packed by a built-in <b>store-mode ZIP writer</b> and downloaded locally.
+          In auto mode, a weak scene capture falls back to raw tiers automatically.</p>
+        </div>
+      </div>
+
+      <div class="pipe rv"><pre>
+<b>[page JS]</b> ──▶ WebGLRenderer.render( scene, camera ) ──▶ <b>hooked</b>
+                    │
+         ┌──────────┴───────────────┐
+   global THREE visible?      no global (ES modules / custom GL)
+         │                          │
+   traverse scene graph        raw GL buffer + draw-call tap
+   bake matrixWorld ─▶ v/vn/vt read VBOs at draw time ─▶ v/vn/vt
+         └──────────┬───────────────┘
+                    ▼
+        OBJ + MTL + texture PNGs ──▶ <b>capture_YYYYMMDD_HHMMSS.zip</b> ──▶ your downloads</pre></div>
+
+      <div class="faq rv">
+        <div class="panel qa"><h4>Does it work on ES-module Three.js builds with no global <code>THREE</code>?</h4>
+          <p>Yes — that's what raw mode is for. It intercepts <b>bufferData / drawElements / drawArrays</b> on the GL
+          prototypes and rebuilds meshes from live vertex attributes, no framework access required. If a global
+          renderer object exists (<code>window.THREE</code>, <code>window.renderer</code>…), scene mode is used for cleaner output.</p></div>
+        <div class="panel qa"><h4>What about skinned / animated characters?</h4>
+          <p>Vertices are exported in their <b>bind pose</b> with the current world transform baked in. Bone weights and
+          animations are not exported. For posed captures, let the animation play — each capture bakes whatever
+          transform is live at that moment.</p></div>
+        <div class="panel qa"><h4>Where do the files go? Is anything uploaded?</h4>
+          <p>Files are generated in the target page's own JS context and downloaded directly to your machine.
+          There is no server, no telemetry, no account — the whole pipeline is inspectable in the snippet source.</p></div>
+        <div class="panel qa"><h4>Big scenes — will it choke?</h4>
+          <p>Raw-mode buffer tracking is capped (~768 MB per context, 64 MB per buffer) and exports stop at
+          6 M vertices. Instanced meshes bake up to 2,000 instances. Tune via <code>__meshRip.cfg</code> before capture.</p></div>
+        <div class="panel qa"><h4>Why do some captures come out in pieces?</h4>
+          <p>Raw tier exports one group per draw call, in draw-call space — that's the nature of GPU-level taps.
+          Use scene mode whenever possible for a clean, assembled graph; raw output is best cleaned up in Blender.</p></div>
+        <div class="panel qa"><h4>The page uses WebGL1 with VAO extensions — still fine?</h4>
+          <p>Mostly. WebGL2 (the default for modern Three.js) is fully supported; WebGL1 works when apps use the
+          default vertex array, which covers the vast majority. Half-float and normalized-byte attributes export
+          their raw values.</p></div>
+      </div>
+
+      <div class="legal rv">
+        <p><b>Responsible use</b>
+        MeshRip is a debugging and interoperability tool. Only capture scenes you created, own, or have explicit
+        permission to extract. Ripping copyrighted assets from games or violating a site's Terms of Service may be
+        unlawful in your jurisdiction — you are responsible for how you use this tool.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>MESHRIP STUDIO — runs entirely in your browser. no uploads, no accounts, no tracking.</span>
+    <span>OBJ · MTL · PNG · ZIP · three r160</span>
+  </div>
+</footer>
+
+<div id="toast"></div>
+
+<!-- ==================== CAPTURE SNIPPET (raw source, never executed here) ==================== -->
+<script type="text/plain" id="rip-src">
+/* =====================================================================
+   MeshRip Studio — capture snippet v1.0
+   Paste into the DevTools console of a page running WebGL.
+   Commands:  __meshRip.capture()   manual capture
+              __meshRip.cfg.xyz = … live config
+              __meshRip.status()   hook state
+              __meshRip.off()      unhook & remove
+   ===================================================================== */
+(function () {
+  'use strict';
+  if (window.__meshRip) { console.log('[MeshRip] already armed — __meshRip.capture()'); return; }
+
+  var CFG = Object.assign({
+    mode: 'auto',      // 'auto' | 'scene' | 'raw'
+    hotkey: 'Insert',
+    frames: 1,         // raw tier: frames of draw calls collected per capture
+    zip: true,         // bundle obj+mtl+textures into one .zip
+    hud: true,
+    maxInst: 2000,     // max baked instances per InstancedMesh
+    maxVerts: 6000000, // global export cap
+    maxBuf: 64 * 1048576,   // per-buffer track cap
+    maxTrack: 768 * 1048576 // per-context track cap
+  }, window.__MESHRIP_CFG || {});
+
+  var S = { armed: true, collecting: false, framesLeft: 0, draws: 0, verts: 0,
+            lastScene: null, hooked: false, T: null, ctxs: new WeakMap() };
+
+  /* ---------------- utils ---------------- */
+  function stamp() {
+    var d = new Date(), p = function (n, l) { n = '' + n; while (n.length < l) n = '0' + n; return n; };
+    return d.getFullYear() + p(d.getMonth() + 1, 2) + p(d.getDate(), 2) + '_' + p(d.getHours(), 2) + p(d.getMinutes(), 2) + p(d.getSeconds(), 2);
+  }
+  function f5(x) { return '' + (Math.round(x * 100000) / 100000); }
+  function dl(blob, name) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+  }
+
+  /* ---------------- ZIP (store mode) ---------------- */
+  var CRC_T = (function () {
+    var t = new Uint32Array(256);
+    for (var i = 0; i < 256; i++) { var c = i; for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[i] = c; }
+    return t;
+  })();
+  function crc32(u8) { var c = -1; for (var i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ -1) >>> 0; }
+  function zipFiles(files) {
+    var te = new TextEncoder(), parts = [], cen = [], off = 0;
+    var d = new Date();
+    var dosT = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF;
+    var dosD = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+    files.forEach(function (f) {
+      var u8 = (f.data instanceof Uint8Array) ? f.data : te.encode(f.text);
+      var nb = te.encode(f.name), crc = crc32(u8);
+      var h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+      h.setUint16(8, 0, true); h.setUint16(10, dosT, true); h.setUint16(12, dosD, true);
+      h.setUint32(14, crc, true); h.setUint32(18, u8.length, true); h.setUint32(22, u8.length, true);
+      h.setUint16(26, nb.length, true); h.setUint16(28, 0, true);
+      parts.push(new Uint8Array(h.buffer), nb, u8);
+      var c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true);
+      c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, dosT, true); c.setUint16(14, dosD, true); c.setUint32(16, crc, true);
+      c.setUint32(20, u8.length, true); c.setUint32(24, u8.length, true);
+      c.setUint16(28, nb.length, true);
+      c.setUint32(42, off, true);
+      cen.push(new Uint8Array(c.buffer), nb);
+      off += 30 + nb.length + u8.length;
+    });
+    var cdLen = cen.reduce(function (s, p) { return s + p.length; }, 0);
+    var e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true);
+    e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+    e.setUint32(12, cdLen, true); e.setUint32(16, off, true);
+    return new Blob(parts.concat(cen, [new Uint8Array(e.buffer)]), { type: 'application/zip' });
+  }
+
+  /* ---------------- texture grab ---------------- */
+  function texBlob(tex, name) {
+    try {
+      var img = tex && tex.image;
+      if (!img || (img.width | 0) < 2 || (img.height | 0) < 2) return null;
+      var c = document.createElement('canvas');
+      var w = Math.min(img.width, 2048), h = Math.min(img.height, 2048);
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      var url = c.toDataURL('image/png');
+      var bin = atob(url.split(',')[1]), u8 = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return { name: name, data: u8 };
+    } catch (e) { return null; } /* tainted canvas etc. */
+  }
+
+  /* ---------------- Tier 1: THREE scene graph ---------------- */
+  function findTHREE() {
+    var c = [window.THREE, window.three, window.THREEJS];
+    for (var i = 0; i < c.length; i++)
+      if (c[i] && c[i].Scene && c[i].Mesh && c[i].BufferGeometry && c[i].WebGLRenderer) return c[i];
+    return null;
+  }
+  function hookTHREE() {
+    if (S.hooked) return true;
+    var T = findTHREE(); if (!T) return false;
+    var RP = T.WebGLRenderer && T.WebGLRenderer.prototype;
+    if (!RP || !RP.render) return false;
+    var orig = RP.render;
+    RP.render = function (scene) { S.lastScene = scene; return orig.apply(this, arguments); };
+    S.hooked = true; S.T = T;
+    console.log('%c[MeshRip] WebGLRenderer.render hooked', 'color:#9dff20');
+    hud('scene graph hooked');
+    return true;
+  }
+
+  function captureScene(scene) {
+    var T = S.T || findTHREE(); if (!T) return null;
+    if (!scene) scene = S.lastScene;
+    if (!scene || !scene.isScene) return null;
+    var out = { verts: 0, faces: 0, obj: [], mtl: ['# MeshRip material library'], textures: [], mats: 0, truncated: false };
+    try { scene.updateMatrixWorld(true); } catch (e) {}
+
+    var meshes = [];
+    scene.traverse(function (n) { if (n.isMesh && n.geometry && n.geometry.attributes && n.geometry.attributes.position && n.material) meshes.push(n); });
+    if (!meshes.length) return null;
+
+    var matNames = new Map(), used = new Set();
+    var wantTex = CFG.zip || !!window.__meshRipOnExport;
+    function nameOf(m) {
+      if (matNames.has(m)) return matNames.get(m);
+      var base = String(m.name || m.type || 'mat').replace(/[^A-Za-z0-9_\-]/g, '_').slice(0, 40) || 'mat';
+      var nm = base, i = 1; while (used.has(nm)) nm = base + '_' + (i++);
+      used.add(nm); matNames.set(m, nm); out.mats++;
+      var col = m.color ? [m.color.r, m.color.g, m.color.b] : [0.7, 0.7, 0.7];
+      out.mtl.push('newmtl ' + nm,
+        'Ka 0.0000 0.0000 0.0000',
+        'Kd ' + f5(col[0]) + ' ' + f5(col[1]) + ' ' + f5(col[2]),
+        'Ks 0.0500 0.0500 0.0500',
+        'Ns ' + (m.shininess != null ? (+m.shininess).toFixed(1) : '32.0'),
+        'd ' + (m.opacity != null ? (+m.opacity).toFixed(2) : '1.00'),
+        'illum 2');
+      if (wantTex && m.map) {
+        var t1 = texBlob(m.map, 'tex_' + out.textures.length + '_diffuse.png');
+        if (t1) { out.textures.push(t1); out.mtl.push('map_Kd ' + t1.name); }
+      }
+      if (wantTex && m.normalMap) {
+        var t2 = texBlob(m.normalMap, 'tex_' + out.textures.length + '_normal.png');
+        if (t2) { out.textures.push(t2); out.mtl.push('map_bump ' + t2.name); }
+      }
+      return nm;
+    }
+
+    var vOff = 1, v3 = null, m4 = new T.Matrix4(), m3n = new T.Matrix3(), IDENT = new T.Matrix4();
+    try {
+      meshes.forEach(function (mesh, mi) {
+        if (out.truncated) return;
+        var g = mesh.geometry, pos = g.attributes.position, count = pos.count;
+        if (!count) return;
+        var nor = g.attributes.normal, uv = g.attributes.uv;
+        var mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        var groups = (g.groups && g.groups.length)
+          ? g.groups
+          : [{ start: 0, count: g.index ? g.index.count : count, materialIndex: 0 }];
+        var gname = (mesh.name || ('mesh_' + mi)).replace(/[^A-Za-z0-9_\-]/g, '_');
+
+        var passes = [IDENT];
+        if (mesh.isInstancedMesh) {
+          passes = [];
+          var n = Math.min(mesh.count, CFG.maxInst);
+          for (var pi = 0; pi < n; pi++) { var mm = new T.Matrix4(); mesh.getMatrixAt(pi, mm); passes.push(mm); }
+          if (mesh.count > n) console.warn('[MeshRip] instanced mesh truncated to ' + n + ' instances');
+        }
+
+        for (var pass = 0; pass < passes.length; pass++) {
+          if (out.truncated) return;
+          m4.multiplyMatrices(mesh.matrixWorld, passes[pass]);
+          m3n.getNormalMatrix(m4);
+          var el = m4.elements, ne = m3n.elements;
+          var vi = vOff;
+          out.obj.push('g ' + gname + (passes.length > 1 ? '_i' + pass : ''));
+          var i, x, y, z;
+          for (i = 0; i < count; i++) {
+            x = pos.getX(i); y = pos.getY(i); z = pos.getZ(i);
+            out.obj.push('v ' + f5(el[0] * x + el[4] * y + el[8] * z + el[12]) + ' '
+                            + f5(el[1] * x + el[5] * y + el[9] * z + el[13]) + ' '
+                            + f5(el[2] * x + el[6] * y + el[10] * z + el[14]));
+          }
+          if (nor) for (i = 0; i < count; i++) {
+            x = nor.getX(i); y = nor.getY(i); z = nor.getZ(i);
+            var rx = ne[0] * x + ne[3] * y + ne[6] * z,
+                ry = ne[1] * x + ne[4] * y + ne[7] * z,
+                rz = ne[2] * x + ne[5] * y + ne[8] * z;
+            var L = Math.sqrt(rx * rx + ry * ry + rz * rz) || 1;
+            out.obj.push('vn ' + f5(rx / L) + ' ' + f5(ry / L) + ' ' + f5(rz / L));
+          }
+          if (uv) for (i = 0; i < count; i++) out.obj.push('vt ' + f5(uv.getX(i)) + ' ' + f5(uv.getY(i)));
+
+          var idx = g.index, tri = 0;
+          groups.forEach(function (gr) {
+            var m = mats[gr.materialIndex || 0] || mats[0];
+            out.obj.push('usemtl ' + nameOf(m));
+            var st = gr.start, cc = gr.count, k, a, b, c2;
+            for (k = 0; k + 2 < cc; k += 3) {
+              if (idx) { a = idx.getX(st + k); b = idx.getX(st + k + 1); c2 = idx.getX(st + k + 2); }
+              else { a = st + k; b = st + k + 1; c2 = st + k + 2; }
+              a += vi; b += vi; c2 += vi;
+              if (nor && uv) out.obj.push('f ' + a + '/' + a + '/' + a + ' ' + b + '/' + b + '/' + b + ' ' + c2 + '/' + c2 + '/' + c2);
+              else if (nor) out.obj.push('f ' + a + '//' + a + ' ' + b + '//' + b + ' ' + c2 + '//' + c2);
+              else if (uv) out.obj.push('f ' + a + '/' + a + ' ' + b + '/' + b + ' ' + c2 + '/' + c2);
+              else out.obj.push('f ' + a + ' ' + b + ' ' + c2);
+              tri++;
+            }
+          });
+          vOff += count;
+          out.verts += count; out.faces += tri;
+          if (out.verts > CFG.maxVerts) { out.truncated = true; console.warn('[MeshRip] vertex cap hit — export truncated'); }
+        }
+      });
+    } catch (e) {
+      if (!(e && e.stop)) console.warn('[MeshRip] scene capture error:', e);
+    }
+    return out.verts > 0 ? out : null;
+  }
+
+  /* ---------------- Tier 2: raw WebGL tap ---------------- */
+  var BPC = { 0x1406: 4, 0x1400: 1, 0x1401: 1, 0x1402: 2, 0x1403: 2, 0x1404: 4, 0x1405: 4, 0x140B: 2, 0x140C: 4 };
+  var IDX_CTOR = { 0x1401: [Uint8Array, 1], 0x1403: [Uint16Array, 2], 0x1405: [Uint32Array, 4] };
+  var patched = [];
+
+  function ctxState(ctx) {
+    var st = S.ctxs.get(ctx);
+    if (!st) { st = { bufs: new Map(), bytes: 0, attribs: new Map() }; S.ctxs.set(ctx, st); }
+    return st;
+  }
+  function wrap(P, name, after) {
+    if (!P || !P[name]) return;
+    var orig = P[name];
+    P[name] = function () {
+      var r = orig.apply(this, arguments);
+      try { after(this, arguments); } catch (e) {}
+      return r;
+    };
+    patched.push([P, name, orig]);
+  }
+  function storeCopy(st, buf, data) {
+    if (!data || !data.buffer || data.byteLength > CFG.maxBuf || st.bytes > CFG.maxTrack) return;
+    var copy = data.slice();
+    var prev = st.bufs.get(buf);
+    st.bytes += prev ? (copy.byteLength - prev.view.byteLength) : copy.byteLength;
+    st.bufs.set(buf, { view: copy });
+  }
+  function viewOf(st, ctx, buf, ctor, bpc) {
+    var rec = st.bufs.get(buf);
+    if (rec && rec.view) {
+      if (rec.view.constructor === ctor) return rec.view;
+      try { return new ctor(rec.view.buffer, 0, Math.floor(rec.view.buffer.byteLength / ctor.BYTES_PER_ELEMENT)); } catch (e) { return null; }
+    }
+    if (!ctx.getBufferSubData) return null;
+    try {
+      var size = 0;
+      var prev = ctx.getParameter(ctx.ARRAY_BUFFER_BINDING);
+      ctx.bindBuffer(ctx.ARRAY_BUFFER, buf);
+      size = ctx.getBufferParameter(ctx.ARRAY_BUFFER, ctx.BUFFER_SIZE);
+      if (size > CFG.maxBuf) { ctx.bindBuffer(ctx.ARRAY_BUFFER, prev); return null; }
+      size -= size % bpc;
+      var u8 = new Uint8Array(size);
+      ctx.getBufferSubData(ctx.ARRAY_BUFFER, 0, u8);
+      ctx.bindBuffer(ctx.ARRAY_BUFFER, prev);
+      var view = new ctor(u8.buffer);
+      st.bufs.set(buf, { view: view });
+      return view;
+    } catch (e) { try { ctx.bindBuffer(ctx.ARRAY_BUFFER, ctx.getParameter(ctx.ARRAY_BUFFER_BINDING)); } catch (_) {} return null; }
+  }
+
+  function onDraw(ctx, name, a) {
+    if (!S.collecting) return;
+    var st = ctxState(ctx);
+    var indexed = name.indexOf('drawElements') === 0;
+    var mode = a[0], count = indexed ? a[1] : a[2];
+    if (count < 3) return;
+    if (mode === ctx.LINES || mode === ctx.LINE_STRIP || mode === ctx.LINE_LOOP || mode === ctx.POINTS) return;
+
+    var vao = null;
+    try { vao = ctx.getParameter(0x85B5); } catch (e) {} /* VERTEX_ARRAY_BINDING (WebGL2) */
+    var m = st.attribs.get(vao || null);
+    if (!m) return;
+
+    var maxA = ctx.getParameter(ctx.MAX_VERTEX_ATTRIBS), attrs = [];
+    for (var i = 0; i < maxA; i++) {
+      var en = false;
+      try { en = ctx.getVertexAttrib(i, ctx.VERTEX_ATTRIB_ARRAY_ENABLED); } catch (e) {}
+      if (!en) continue;
+      var buf = null;
+      try { buf = ctx.getVertexAttrib(i, ctx.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING); } catch (e) {}
+      if (!buf) continue;
+      var rec = m.get(i), size = 0, type = 0, stride = 0, off = 0;
+      if (rec) { size = rec.size; type = rec.type; stride = rec.stride; off = rec.off; }
+      else {
+        try {
+          size = ctx.getVertexAttrib(i, ctx.VERTEX_ATTRIB_ARRAY_SIZE);
+          type = ctx.getVertexAttrib(i, ctx.VERTEX_ATTRIB_ARRAY_TYPE);
+          stride = ctx.getVertexAttrib(i, ctx.VERTEX_ATTRIB_ARRAY_STRIDE);
+        } catch (e) {}
+      }
+      if (!size || !BPC[type]) continue;
+      attrs.push({ i: i, buf: buf, size: size, type: type, stride: stride, off: off });
+    }
+    if (!attrs.length) return;
+
+    var pos = null;
+    for (var q = 0; q < attrs.length; q++) if (attrs[q].size === 3) { pos = attrs[q]; break; }
+    if (!pos) for (q = 0; q < attrs.length; q++) if (attrs[q].size === 4) { pos = attrs[q]; break; }
+    if (!pos) return;
+    var uvA = null, nA = null;
+    for (q = 0; q < attrs.length; q++) {
+      var x = attrs[q];
+      if (x.size === 2 && (x.buf !== pos.buf || x.i !== pos.i) && !uvA) uvA = x;
+      if (x.size === 3 && x.i !== pos.i && (x.buf !== pos.buf) && !nA) nA = x;
+    }
+
+    var pBPC = BPC[pos.type];
+    var pv = viewOf(st, ctx, pos.buf, Float32Array, 4);
+    if (!pv) return;
+    var pStride = pos.stride ? Math.floor(pos.stride / pBPC) : pos.size;
+    var pBase = Math.floor(pos.off / pBPC);
+
+    var iv = null, iBPC = 1, baseI = 0;
+    if (indexed) {
+      var ic = IDX_CTOR[a[2]];
+      if (!ic) return;
+      var elBuf = ctx.getParameter(ctx.ELEMENT_ARRAY_BUFFER_BINDING);
+      iv = viewOf(st, ctx, elBuf, ic[0], ic[1]);
+      if (!iv) return;
+      iBPC = ic[1]; baseI = Math.floor(a[3] / iBPC);
+    }
+    var first = indexed ? 0 : a[1];
+
+    /* triangles from mode */
+    var tris = [], k;
+    if (mode === 0x0004) { for (k = 0; k + 2 < count; k += 3) tris.push(k, k + 1, k + 2); }
+    else if (mode === 0x0005) { for (k = 0; k + 2 < count; k++) { if (k & 1) tris.push(k + 1, k, k + 2); else tris.push(k, k + 1, k + 2); } }
+    else if (mode === 0x0006) { for (k = 1; k + 1 < count; k++) tris.push(0, k, k + 1); }
+    else return;
+    if (!tris.length) return;
+
+    /* optional uv / normal views */
+    var uvd = null, nd = null;
+    if (uvA) {
+      var ub = BPC[uvA.type], uvv = viewOf(st, ctx, uvA.buf, Float32Array, 4);
+      if (uvv) uvd = { v: uvv, st: uvA.stride ? Math.floor(uvA.stride / ub) : uvA.size, b: Math.floor(uvA.off / ub) };
+    }
+    if (nA) {
+      var nb = BPC[nA.type], nvv = viewOf(st, ctx, nA.buf, Float32Array, 4);
+      if (nvv) nd = { v: nvv, st: nA.stride ? Math.floor(nA.stride / nb) : nA.size, b: Math.floor(nA.off / nb) };
+    }
+
+    var gid = ++S.draws;
+    var lines = ['g rip_draw_' + gid, 'usemtl mat_draw_' + gid];
+    var bad = false, vI, vid, e;
+    for (vI = 0; vI < count; vI++) {
+      vid = indexed ? (iv[baseI + vI] | 0) : (first + vI);
+      e = pBase + pStride * vid;
+      if (e + 3 >= pv.length || e < 0) { bad = true; break; }
+      lines.push('v ' + f5(pv[e]) + ' ' + f5(pv[e + 1]) + ' ' + f5(pv[e + 2]));
+      if (uvd) { e = uvd.b + uvd.st * vid; lines.push('vt ' + f5(uvd.v[e]) + ' ' + f5(uvd.v[e + 1])); }
+      if (nd) { e = nd.b + nd.st * vid; lines.push('vn ' + f5(nd.v[e]) + ' ' + f5(nd.v[e + 1]) + ' ' + f5(nd.v[e + 2])); }
+    }
+    if (bad) return;
+    var A, B, C;
+    for (k = 0; k < tris.length; k += 3) {
+      A = tris[k] + 1; B = tris[k + 1] + 1; C = tris[k + 2] + 1;
+      if (nd && uvd) lines.push('f ' + A + '/' + A + '/' + A + ' ' + B + '/' + B + '/' + B + ' ' + C + '/' + C + '/' + C);
+      else if (nd) lines.push('f ' + A + '//' + A + ' ' + B + '//' + B + ' ' + C + '//' + C);
+      else if (uvd) lines.push('f ' + A + '/' + A + ' ' + B + '/' + B + ' ' + C + '/' + C);
+      else lines.push('f ' + A + ' ' + B + ' ' + C);
+    }
+    S.chunks.push(lines);
+    S.verts += count;
+    if (S.verts > CFG.maxVerts) { S.collecting = false; finishRaw(); }
+  }
+
+  function armRawHooks() {
+    var P2 = window.WebGL2RenderingContext && window.WebGL2RenderingContext.prototype;
+    var P1 = window.WebGLRenderingContext && window.WebGLRenderingContext.prototype;
+    [P1, P2].forEach(function (P) {
+      if (!P) return;
+      wrap(P, 'bufferData', function (ctx, a) {
+        var st = ctxState(ctx), tgt = a[0], d = a[1];
+        var isEl = (tgt === ctx.ELEMENT_ARRAY_BUFFER);
+        var cur = ctx.getParameter(isEl ? ctx.ELEMENT_ARRAY_BUFFER_BINDING : ctx.ARRAY_BUFFER_BINDING);
+        if (d && d.buffer) storeCopy(st, cur, d);
+        else if (typeof d === 'number') { st.bufs.set(cur, { view: null }); st.bytes += d; }
+      });
+      wrap(P, 'bufferSubData', function (ctx, a) {
+        var st = ctxState(ctx), isEl = (a[0] === ctx.ELEMENT_ARRAY_BUFFER);
+        var cur = ctx.getParameter(isEl ? ctx.ELEMENT_ARRAY_BUFFER_BINDING : ctx.ARRAY_BUFFER_BINDING);
+        var rec = st.bufs.get(cur);
+        if (rec && rec.view && a[2] && a[2].buffer && a[2].constructor === rec.view.constructor) {
+          try { rec.view.set(a[2], a[1] / (a[2].BYTES_PER_ELEMENT || 1)); } catch (e) {}
+        }
+      });
+      wrap(P, 'deleteBuffer', function (ctx, a) { ctxState(ctx).bufs.delete(a[0]); });
+      wrap(P, 'vertexAttribPointer', function (ctx, a) {
+        var st = ctxState(ctx), vao = null;
+        try { vao = ctx.getParameter(0x85B5); } catch (e) {}
+        var mm = st.attribs.get(vao || null);
+        if (!mm) { mm = new Map(); st.attribs.set(vao || null, mm); }
+        mm.set(a[0], { buf: ctx.getParameter(ctx.ARRAY_BUFFER_BINDING), size: a[1], type: a[2], stride: a[4], off: a[5] });
+      });
+      wrap(P, 'vertexAttribIPointer', function (ctx, a) {
+        var st = ctxState(ctx), vao = null;
+        try { vao = ctx.getParameter(0x85B5); } catch (e) {}
+        var mm = st.attribs.get(vao || null);
+        if (!mm) { mm = new Map(); st.attribs.set(vao || null, mm); }
+        mm.set(a[0], { buf: ctx.getParameter(ctx.ARRAY_BUFFER_BINDING), size: a[1], type: a[2], stride: a[4], off: a[5] });
+      });
+      ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'].forEach(function (nm) {
+        wrap(P, nm, function (ctx, a) { onDraw(ctx, nm, a); });
+      });
+    });
+  }
+
+  function drawColor(gid) {
+    var h = (gid * 0.61803398875) % 1;
+    var i = Math.floor(h * 6), f = h * 6 - i, q2 = 1 - f, r = 0, g = 0, b = 0;
+    switch (i % 6) {
+      case 0: r = 1; g = f; break;
+      case 1: r = q2; g = 1; break;
+      case 2: g = 1; b = f; break;
+      case 3: g = q2; b = 1; break;
+      case 4: r = f; b = 1; break;
+      case 5: r = 1; b = q2; break;
+    }
+    var v = 0.72;
+    return [r * v, g * v, b * v];
+  }
+
+  function finishRaw() {
+    if (!S.chunks.length) { hud('nothing captured'); return; }
+    var mtl = ['# MeshRip material library (raw tier — one material per draw call)'];
+    for (var i = 1; i <= S.draws; i++) {
+      var c = drawColor(i);
+      mtl.push('newmtl mat_draw_' + i,
+        'Ka 0 0 0', 'Kd ' + f5(c[0]) + ' ' + f5(c[1]) + ' ' + f5(c[2]),
+        'Ks 0.05 0.05 0.05', 'Ns 20', 'd 1.00', 'illum 2');
+    }
+    exportResult({ verts: S.verts, faces: 0, obj: S.chunks, mtl: mtl, textures: [], mats: S.draws }, 'raw');
+    S.chunks = []; S.draws = 0; S.verts = 0;
+  }
+
+  /* ---------------- export ---------------- */
+  function exportResult(out, kind) {
+    var d = new Date();
+    var head = ['# MeshRip Studio capture (' + kind + ' tier)',
+      '# date: ' + d.toISOString(),
+      '# source: ' + (location && location.href || 'unknown'),
+      '# verts: ' + out.verts + (out.faces ? '  faces: ' + out.faces : ''),
+      'mtllib mesherip_model.mtl'];
+    var objText = head.join('\n') + '\n' + out.obj.join('\n');
+    var mtlText = out.mtl.join('\n');
+    var files = [
+      { name: 'mesherip_model.obj', text: objText },
+      { name: 'mesherip_model.mtl', text: mtlText }
+    ].concat(out.textures || []);
+
+    if (CFG.zip) dl(zipFiles(files), 'mesherip_' + stamp() + '.zip');
+    else {
+      dl(new Blob([objText], { type: 'text/plain' }), 'mesherip_model.obj');
+      dl(new Blob([mtlText], { type: 'text/plain' }), 'mesherip_model.mtl');
+      if (out.textures && out.textures.length) console.warn('[MeshRip] zip disabled — textures skipped');
+    }
+    if (window.__meshRipOnExport) {
+      try { window.__meshRipOnExport({ obj: objText, mtl: mtlText, textures: out.textures || [], verts: out.verts, faces: out.faces, kind: kind }); } catch (e) {}
+    }
+    hud('✓ exported ' + out.verts.toLocaleString() + ' verts · ' + (out.textures ? out.textures.length : 0) + ' tex');
+    console.log('%c[MeshRip] capture complete — ' + out.verts.toLocaleString() + ' verts', 'color:#9dff20');
+  }
+
+  /* ---------------- capture orchestration ---------------- */
+  function doCapture() {
+    if (!S.armed) { console.warn('[MeshRip] disarmed — reload page'); return; }
+    if (S.collecting) return;
+    hud('capturing…');
+    var res = null;
+    if (CFG.mode !== 'raw') { hookTHREE(); res = captureScene(null); }
+    if (res) { exportResult(res, 'scene'); return; }
+    if (CFG.mode !== 'scene') {
+      S.collecting = true; S.framesLeft = Math.max(1, CFG.frames | 0);
+      S.chunks = []; S.draws = 0; S.verts = 0;
+      hud('collecting ' + S.framesLeft + ' frame(s) of draw calls…');
+      (function tick() {
+        if (!S.collecting) return;
+        S.framesLeft--;
+        if (S.framesLeft <= 0) { S.collecting = false; finishRaw(); }
+        else requestAnimationFrame(tick);
+      })();
+    } else {
+      hud('no scene found — is this a Three.js page?');
+      console.warn('[MeshRip] no scene graph available and mode=scene');
+    }
+  }
+
+  /* ---------------- hotkey ---------------- */
+  function hkMatch(e) {
+    var hk = String(CFG.hotkey || 'Insert');
+    if (hk.indexOf('+') < 0) return e.code === hk;
+    var parts = hk.toLowerCase().split('+');
+    var key = parts[parts.length - 1];
+    var ok = true;
+    if (parts.indexOf('ctrl') >= 0) ok = ok && (e.ctrlKey || e.metaKey);
+    if (parts.indexOf('shift') >= 0) ok = ok && e.shiftKey;
+    if (parts.indexOf('alt') >= 0) ok = ok && e.altKey;
+    return ok && ('' + e.key).toLowerCase() === key;
+  }
+  window.addEventListener('keydown', function (e) {
+    if (!hkMatch(e)) return;
+    e.preventDefault();
+    doCapture();
+  }, true);
+
+  /* ---------------- HUD ---------------- */
+  var hudEl = null;
+  function buildHUD() {
+    hudEl = document.createElement('div');
+    hudEl.setAttribute('style',
+      'position:fixed;right:14px;bottom:14px;z-index:2147483647;pointer-events:none;' +
+      'font:11px/1.7 ui-monospace,monospace;color:#9dff20;background:rgba(10,13,16,.92);' +
+      'border:1px solid #2b3846;border-left:3px solid #9dff20;padding:9px 13px;border-radius:2px;' +
+      'letter-spacing:.04em;max-width:320px;word-break:break-word');
+    hudEl.textContent = 'MESHRIP ● armed · [' + CFG.hotkey + '] capture · mode ' + CFG.mode;
+    document.body.appendChild(hudEl);
+  }
+  function hud(msg) {
+    if (CFG.hud && hudEl) {
+      hudEl.textContent = 'MESHRIP ● ' + msg;
+    }
+    if (msg && msg.charAt(0) !== '✓') console.log('[MeshRip] ' + msg);
+  }
+
+  /* ---------------- api & boot ---------------- */
+  window.__meshRip = {
+    cfg: CFG,
+    capture: doCapture,
+    status: function () { return { hooked: S.hooked, lastScene: !!S.lastScene, draws: S.draws, verts: S.verts }; },
+    off: function () {
+      S.armed = false; S.collecting = false;
+      patched.forEach(function (p) { p[0][p[1]] = p[2]; });
+      window.removeEventListener('keydown', arguments.callee || function () {}, true);
+      if (hudEl) hudEl.remove();
+      console.log('%c[MeshRip] off — hooks restored', 'color:#ffb020');
+    }
+  };
+
+  armRawHooks();
+  hookTHREE();
+  var tries = 0;
+  var iv = setInterval(function () { /* late-loading module builds */
+    tries++;
+    if (S.hooked || tries > 60) { clearInterval(iv); return; }
+    hookTHREE();
+  }, 500);
+  if (CFG.hud) buildHUD();
+  console.log('%c[MeshRip] armed — press ' + CFG.hotkey + ' to capture (or run __meshRip.capture())', 'color:#9dff20;font-weight:bold');
+})();
+</script>
+
+<!-- ==================== DEMO SCENE SOURCE (injected into sandboxed iframe) ==================== -->
+<script type="text/plain" id="demo-src">
+import * as THREE from 'three';
+window.THREE = THREE;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+window.renderer = renderer;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1117);
+window.scene = scene;
+
+const cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
+cam.position.set(3.2, 2.4, 4.6);
+cam.lookAt(0, 0.5, 0);
+
+scene.add(new THREE.HemisphereLight(0x8899aa, 0x1c222b, 1.0));
+const dl = new THREE.DirectionalLight(0xffffff, 1.6);
+dl.position.set(3, 5, 2);
+scene.add(dl);
+
+const gc = document.createElement('canvas');
+gc.width = gc.height = 256;
+const g2 = gc.getContext('2d');
+g2.fillStyle = '#151b23'; g2.fillRect(0, 0, 256, 256);
+g2.fillStyle = '#1e2732';
+for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) if ((x + y) & 1) g2.fillRect(x * 32, y * 32, 32, 32);
+const gtex = new THREE.CanvasTexture(gc);
+gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping;
+gtex.repeat.set(6, 6);
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(10, 10),
+  new THREE.MeshStandardMaterial({ map: gtex, roughness: 0.9 })
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+const knot = new THREE.Mesh(
+  new THREE.TorusKnotGeometry(0.7, 0.24, 180, 32),
+  new THREE.MeshStandardMaterial({ color: 0x9dff20, roughness: 0.3, metalness: 0.15 })
+);
+knot.position.y = 1.05;
+scene.add(knot);
+
+const boxM = new THREE.MeshStandardMaterial({ color: 0x38e1ff, roughness: 0.4 });
+const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), boxM);
+b1.position.set(-1.6, 0.9, -0.6);
+scene.add(b1);
+const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), boxM.clone());
+b2.material.color.set(0xff5c8a);
+b2.position.set(1.7, 1.2, -1.1);
+scene.add(b2);
+const sph = new THREE.Mesh(
+  new THREE.SphereGeometry(0.42, 48, 32),
+  new THREE.MeshStandardMaterial({ color: 0xffc94d, roughness: 0.25, metalness: 0.4 })
+);
+sph.position.set(0.2, 0.42, 1.4);
+scene.add(sph);
+
+addEventListener('resize', () => {
+  cam.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+renderer.setAnimationLoop(() => {
+  const t = performance.now() / 1000;
+  knot.rotation.x = t * 0.4; knot.rotation.y = t * 0.6;
+  b1.rotation.y = t * 0.8; b1.position.y = 0.9 + Math.sin(t * 1.3) * 0.12;
+  b2.rotation.z = t * 0.5; b2.position.y = 1.2 + Math.sin(t * 1.1 + 2) * 0.1;
+  sph.position.y = 0.42 + Math.sin(t * 1.7 + 1) * 0.1;
+  renderer.render(scene, cam);
+});
+
+/* bridge → parent tool */
+window.__meshRipOnExport = (p) => {
+  parent.postMessage({ type: 'meshrip-export', obj: p.obj, mtl: p.mtl, textures: p.textures, verts: p.verts, faces: p.faces }, '*');
+};
+</script>
+
+<!-- ==================== APP ==================== -->
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+/* ---------- shared helpers ---------- */
+const $ = id => document.getElementById(id);
+const SNIPPET = $('rip-src').textContent.trim();
+const DEMO_CODE = $('demo-src').textContent.trim();
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* zip writer (same format as snippet, for parent-side bundling) */
+const CRC_T = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[i] = c; }
+  return t;
+})();
+function crc32(u8) { let c = -1; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ -1) >>> 0; }
+function zipFiles(files) {
+  const te = new TextEncoder(), parts = [], cen = [];
+  let off = 0;
+  const d = new Date();
+  const dosT = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF;
+  const dosD = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+  for (const f of files) {
+    const u8 = (f.data instanceof Uint8Array) ? f.data : te.encode(f.text);
+    const nb = te.encode(f.name), crc = crc32(u8);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+    h.setUint16(8, 0, true); h.setUint16(10, dosT, true); h.setUint16(12, dosD, true);
+    h.setUint32(14, crc, true); h.setUint32(18, u8.length, true); h.setUint32(22, u8.length, true);
+    h.setUint16(26, nb.length, true); h.setUint16(28, 0, true);
+    parts.push(new Uint8Array(h.buffer), nb, u8);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true);
+    c.setUint16(8, 0x0800, true);
+    c.setUint16(12, dosT, true); c.setUint16(14, dosD, true); c.setUint32(16, crc, true);
+    c.setUint32(20, u8.length, true); c.setUint32(24, u8.length, true);
+    c.setUint16(28, nb.length, true); c.setUint32(42, off, true);
+    cen.push(new Uint8Array(c.buffer), nb);
+    off += 30 + nb.length + u8.length;
+  }
+  const cdLen = cen.reduce((s, p) => s + p.length, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true);
+  e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, cdLen, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], { type: 'application/zip' });
+}
+function dl(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+}
+
+/* ---------- hero terminal typing ---------- */
+const TERM_LINES = [
+  ['cmd', '$ open https://target-app.example'],
+  ['dim', '# page loaded — pasting mesherip snippet…'],
+  ['ok',  '[ok] WebGLRenderer.render hooked'],
+  ['ok',  '[ok] scene graph: 214 objects / 38 materials'],
+  ['cmd', '$ <Insert>'],
+  ['ok',  '[ok] 1,284,552 verts · 388,102 tris · 12 textures'],
+  ['dim', '[out] mesherip_20250607_014233.zip → downloads'],
+  ['ok',  '[done] scene extracted — 100% client-side.']
+];
+(function typeTerm() {
+  const el = $('term');
+  let li = 0, ci = 0;
+  let html = '';
+  function step() {
+    if (li >= TERM_LINES.length) {
+      setTimeout(() => { el.innerHTML = ''; html = ''; li = 0; ci = 0; step(); }, 3600);
+      return;
+    }
+    const [cls, text] = TERM_LINES[li];
+    ci++;
+    el.innerHTML = html + '<span class="' + cls + '">' + text.slice(0, ci) + '</span><span class="cursor"></span>';
+    if (ci >= text.length) {
+      html += '<span class="' + cls + '">' + text + '</span>\n';
+      li++; ci = 0;
+      setTimeout(step, cls === 'cmd' ? 260 : 120);
+    } else {
+      setTimeout(step, cls === 'cmd' ? 26 : 9);
+    }
+  }
+  step();
+})();
+
+/* ---------- scroll reveal ---------- */
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
+document.querySelectorAll('.rv').forEach(el => io.observe(el));
+
+/* ---------- snippet generator ---------- */
+function genSnippet() {
+  const cfg = {
+    mode: $('optMode').value,
+    hotkey: $('optHotkey').value,
+    frames: Math.max(1, Math.min(30, +$('optFrames').value || 1)),
+    zip: $('optZip').checked,
+    hud: $('optHud').checked
+  };
+  const cfgLine = 'window.__MESHRIP_CFG = ' + JSON.stringify(cfg) + ';';
+  const code = cfgLine + '\n\n' + SNIPPET;
+  const out = $('codeOut');
+  out.textContent = code;
+  // highlight the config line
+  out.innerHTML = '<span class="cfg-line">' + cfgLine.replace(/</g, '&lt;') + '</span>\n' +
+    SNIPPET.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const kb = (code.length / 1024).toFixed(1);
+  $('codeMeta').textContent = 'mesherip-snippet.js — ' + kb + ' KB — mode: ' + cfg.mode + ' — hotkey: ' + cfg.hotkey;
+  out._raw = code;
+}
+ $('btnGen').addEventListener('click', () => { genSnippet(); toast('snippet regenerated'); });
+ $('btnCopy').addEventListener('click', async () => {
+  const code = $('codeOut')._raw || SNIPPET;
+  try { await navigator.clipboard.writeText(code); toast('snippet copied — paste into the target console'); }
+  catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = code; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+    toast('snippet copied');
+  }
+});
+ $('btnDlSnip').addEventListener('click', () => {
+  dl(new Blob([$('codeOut')._raw || SNIPPET], { type: 'text/javascript' }), 'mesherip-snippet.js');
+  toast('snippet.js downloading');
+});
+genSnippet();
+
+/* ---------- demo iframe ---------- */
+let demoPayload = null;
+function buildDemoSrcdoc() {
+  const S = '<scr' + 'ipt>', E = '</scr' + 'ipt>';
+  return [
+    '<!DOCTYPE html><html><head><meta charset="utf-8">',
+    '<style>html,body{margin:0;height:100%;overflow:hidden;background:#0d1117}</style>',
+    S + ' type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}' + E,
+    '</head><body>',
+    S + '>' +
+      'window.__MESHRIP_CFG={mode:"auto",hotkey:"Insert",frames:1,zip:false,hud:false};' +
+      'window.__meshRipOnExport=function(p){parent.postMessage({type:"meshrip-export",obj:p.obj,mtl:p.mtl,textures:p.textures,verts:p.verts,faces:p.faces},"*");};' +
+      'window.addEventListener("message",function(e){if(e.data&&e.data.type==="meshrip:capture"&&window.__meshRip)window.__meshRip.capture();});' + E,
+    S + '>' + SNIPPET + E,
+    S + ' type="module">' + DEMO_CODE + E,
+    '</body></html>'
+  ].join('');
+}
+function mountDemo() {
+  $('demoStatus').textContent = 'scene running — waiting for capture…';
+  demoPayload = null;
+  $('btnDemoView').disabled = true;
+  $('btnDemoZip').disabled = true;
+  $('demoFrame').srcdoc = buildDemoSrcdoc();
+}
+ $('btnReload').addEventListener('click', () => { mountDemo(); toast('demo scene reloaded'); });
+ $('btnCapture').addEventListener('click', () => {
+  try { $('demoFrame').contentWindow.postMessage({ type: 'meshrip:capture' }, '*'); toast('capture command sent'); }
+  catch (e) { toast('frame not ready — reload first'); }
+});
+
+window.addEventListener('message', e => {
+  const d = e.data;
+  if (!d || d.type !== 'meshrip-export' || !d.obj) return;
+  demoPayload = d;
+  const nTex = (d.textures || []).length;
+  $('demoStatus').innerHTML =
+    'captured <b>✓</b> via <b>' + (d.kind || 'scene') + '</b> tier<br>' +
+    '<b>' + (d.verts || 0).toLocaleString() + '</b> verts · <b>' + (d.faces || 0).toLocaleString() + '</b> faces · <b>' + nTex + '</b> textures';
+  $('btnDemoView').disabled = false;
+  $('btnDemoZip').disabled = false;
+});
+ $('btnDemoZip').addEventListener('click', () => {
+  if (!demoPayload) return;
+  const files = [
+    { name: 'mesherip_model.obj', text: demoPayload.obj },
+    { name: 'mesherip_model.mtl', text: demoPayload.mtl },
+    ...(demoPayload.textures || [])
+  ];
+  dl(zipFiles(files), 'mesherip_demo.zip');
+  toast('mesherip_demo.zip downloading');
+});
+ $('btnDemoView').addEventListener('click', () => {
+  if (!demoPayload) return;
+  loadPayloadIntoViewer(demoPayload);
+  $('viewer').scrollIntoView({ behavior: 'smooth' });
+  toast('model loaded into viewer');
+});
+
+/* ---------- auto-inject ---------- */
+async function proxyFetch(url) {
+  const tries = [
+    'https://api.allorigins.win/raw?url=' + encodeURIComponent(url),
+    'https://corsproxy.io/?url=' + encodeURIComponent(url)
+  ];
+  for (const t of tries) {
+    try {
+      const ctl = new AbortController();
+      const to = setTimeout(() => ctl.abort(), 20000);
+      const r = await fetch(t, { signal: ctl.signal });
+      clearTimeout(to);
+      if (!r.ok) continue;
+      const txt = await r.text();
+      if (txt && txt.length > 100) return txt;
+    } catch (e) { /* next proxy */ }
+  }
+  throw new Error('all proxies failed');
+}
+ $('btnInject').addEventListener('click', async () => {
+  const url = $('injUrl').value.trim();
+  const st = $('injStatus');
+  if (!/^https?:\/\//i.test(url)) { st.textContent = 'enter a valid http(s) URL'; st.className = 'status err'; return; }
+  st.textContent = 'fetching via CORS proxy…'; st.className = 'status';
+  try {
+    const html = await proxyFetch(url);
+    st.textContent = 'fetched ' + (html.length / 1024).toFixed(0) + ' KB — injecting snippet…';
+    let out = html
+      .replace(/<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi, '')
+      .replace(/<base[^>]*>/gi, '');
+    const inject = '<base href="' + url + '">' +
+      '<scr' + 'ipt>window.__MESHRIP_CFG={mode:"auto",zip:true,hud:true};</scr' + 'ipt>' +
+      '<scr' + 'ipt>' + SNIPPET + '</scr' + 'ipt>';
+    if (/<head[^>]*>/i.test(out)) out = out.replace(/<head[^>]*>/i, m => m + inject);
+    else out = inject + out;
+    $('injWrap').style.display = 'block';
+    $('injFrame').srcdoc = out;
+    st.textContent = '✓ injected — click inside the frame, then press the capture hotkey';
+    st.className = 'status ok';
+  } catch (err) {
+    st.textContent = '✗ ' + err.message + ' — site blocked the proxy; use console mode instead';
+    st.className = 'status err';
+  }
+});
+
+/* ---------- 3D viewer ---------- */
+let V = null; // viewer state
+function initViewer() {
+  if (V) return;
+  const wrapEl = $('vpWrap');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(wrapEl.clientWidth, wrapEl.clientHeight);
+  renderer.insertBefore(wrapEl, wrapEl.firstChild);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x060809);
+  const cam = new THREE.PerspectiveCamera(50, wrapEl.clientWidth / wrapEl.clientHeight, 0.01, 2000);
+  cam.position.set(4, 3, 6);
+  const controls = new OrbitControls(cam, renderer.domElement);
+  controls.enableDamping = true;
+  controls.target.set(0, 0.6, 0);
+  scene.add(new THREE.GridHelper(20, 40, 0x24303c, 0x151d26));
+  scene.add(new THREE.HemisphereLight(0x9fb3c8, 0x20262e, 1.1));
+  const d1 = new THREE.DirectionalLight(0xffffff, 1.6); d1.position.set(4, 7, 4); scene.add(d1);
+  const d2 = new THREE.DirectionalLight(0x88aaff, 0.4); d2.position.set(-5, 3, -4); scene.add(d2);
+
+  const group = new THREE.Group();
+  scene.add(group);
+
+  const ro = new ResizeObserver(() => {
+    const w = wrapEl.clientWidth, h = wrapEl.clientHeight;
+    cam.aspect = w / h; cam.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  });
+  ro.observe(wrapEl);
+  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, cam); });
+
+  V = { renderer, scene, cam, controls, group, wrap: wrapEl };
+}
+function clearModel() {
+  if (!V) return;
+  V.group.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose());
+  });
+  V.group.clear();
+  $('modelStats').textContent = 'no model loaded';
+  $('vpStats').innerHTML = '';
+  $('vpEmpty').style.display = 'flex';
+}
+function fitView() {
+  if (!V || !V.group.children.length) return;
+  const box = new THREE.Box3().setFromObject(V.group);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const radius = Math.max(size.x, size.y, size.z) || 1;
+  const dir = new THREE.Vector3(1, 0.65, 1).normalize();
+  V.cam.position.copy(center).addScaledVector(dir, radius * 2.1);
+  V.controls.target.copy(center);
+  V.cam.updateProjectionMatrix();
+}
+function addModel(object, label) {
+  initViewer();
+  clearModel();
+  V.group.add(object);
+  $('vpEmpty').style.display = 'none';
+  let meshes = 0, verts = 0, tris = 0;
+  const matSet = new Set();
+  object.traverse(o => {
+    if (o.isMesh) {
+      meshes++;
+      if (o.geometry && o.geometry.attributes.position) verts += o.geometry.attributes.position.count;
+      tris += o.geometry.index ? o.geometry.index.count / 3 : (o.geometry.attributes.position ? o.geometry.attributes.position.count / 3 : 0);
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m && matSet.add(m));
+    }
+  });
+  $('modelStats').innerHTML =
+    'file: <b>' + label + '</b><br>meshes: <b>' + meshes + '</b><br>vertices: <b>' + verts.toLocaleString() +
+    '</b><br>triangles: <b>' + Math.round(tris).toLocaleString() + '</b><br>materials: <b>' + matSet.size + '</b>';
+  $('vpStats').innerHTML =
+    '<span class="pill">' + verts.toLocaleString() + ' verts</span>' +
+    '<span class="pill">' + Math.round(tris).toLocaleString() + ' tris</span>' +
+    '<span class="pill">' + matSet.size + ' mats</span>';
+  fitView();
+  toast('model loaded — drag to orbit');
+}
+function wireframe(on) {
+  if (!V) return;
+  V.group.traverse(o => {
+    if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m) m.wireframe = on; });
+  });
+}
+ $('chkWire').addEventListener('click', e => {
+  const on = e.target.classList.toggle('active');
+  e.target.style.borderColor = on ? 'var(--acc)' : '';
+  e.target.style.color = on ? 'var(--acc)' : '';
+  wireframe(on);
+});
+ $('btnFit').addEventListener('click', fitView);
+ $('btnClear').addEventListener('click', () => { clearModel(); toast('viewer cleared'); });
+
+/* OBJ + MTL payload (from demo capture) */
+function loadPayloadIntoViewer(p) {
+  try {
+    const manager = new THREE.LoadingManager();
+    manager.setURLModifier(u => {
+      const n = decodeURIComponent(u.replace(/^.*[\/\\]/, '')).split('?')[0];
+      const t = (p.textures || []).find(t => t.name === n);
+      return t ? URL.createObjectURL(new Blob([t.data])) : u;
+    });
+    let object;
+    if (p.mtl) {
+      const mtl = new MTLLoader(manager).parse(p.mtl, '');
+      mtl.preload();
+      object = new OBJLoader().setMaterials(mtl).parse(p.obj);
+    } else {
+      object = new OBJLoader().parse(p.obj);
+    }
+    addModel(object, 'live capture');
+  } catch (e) {
+    console.warn(e);
+    try { addModel(new OBJLoader().parse(p.obj), 'live capture (no materials)'); }
+    catch (e2) { toast('failed to parse capture'); }
+  }
+}
+
+/* drag & drop */
+const vpWrap = $('vpWrap'), dropzone = $('dropzone'), fileInput = $('fileInput');
+dropzone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => { handleFiles(fileInput.files); fileInput.value = ''; });
+['dragenter', 'dragover'].forEach(ev => vpWrap.addEventListener(ev, e => { e.preventDefault(); vpWrap.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(ev => vpWrap.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || e.target === vpWrap) vpWrap.classList.remove('drag'); }));
+vpWrap.addEventListener('drop', e => handleFiles(e.dataTransfer.files));
+dropzone.addEventListener('dragover', e => e.preventDefault());
+dropzone.addEventListener('drop', e => { e.preventDefault(); handleFiles(e.dataTransfer.files); });
+
+async function handleFiles(list) {
+  if (!list || !list.length) return;
+  const files = [...list];
+  const objF = files.find(f => /\.obj$/i.test(f.name));
+  const mtlF = files.find(f => /\.mtl$/i.test(f.name));
+  const glbF = files.find(f => /\.(glb|gltf)$/i.test(f.name));
+  if (glbF) {
+    try {
+      const buf = await glbF.arrayBuffer();
+      new GLTFLoader().parse(buf, '', gltf => addModel(gltf.scene, glbF.name), err => { console.warn(err); toast('GLTF parse failed'); });
+    } catch (e) { toast('could not read file'); }
+    return;
+  }
+  if (objF) {
+    try {
+      const text = await objF.text();
+      let object;
+      if (mtlF) {
+        const mtlText = await mtlF.text();
+        const blobMap = new Map(files.map(f => [f.name.toLowerCase(), f]));
+        const manager = new THREE.LoadingManager();
+        manager.setURLModifier(u => {
+          const n = decodeURIComponent(u.replace(/^.*[\/\\]/, '')).split('?')[0].toLowerCase();
+          const f = blobMap.get(n);
+          return f ? URL.createObjectURL(f) : u;
+        });
+        const mtl = new MTLLoader(manager).parse(mtlText, '');
+        mtl.preload();
+        object = new OBJLoader().setMaterials(mtl).parse(text);
+      } else {
+        object = new OBJLoader().parse(text);
+      }
+      addModel(object, objF.name + (mtlF ? ' + ' + mtlF.name : ''));
+    } catch (e) { console.warn(e); toast('OBJ parse failed'); }
+    return;
+  }
+  toast('drop a .obj (with optional .mtl) or .glb');
+}
+
+/* ---------- boot demo ---------- */
+mountDemo();
+</script>
+</body>
+</html>
